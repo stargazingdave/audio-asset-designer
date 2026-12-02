@@ -2,106 +2,234 @@ import { useMemo, useState } from 'react'
 import './App.css'
 
 type WavelengthMode = 'fixed' | 'monotonic' | 'periodic'
+type AlignedWavelengthMode = 'fixed' | 'periodic'
 type AmplitudeMode = 'fixed' | 'variable' | 'periodic'
+type WaveMode = 'main' | 'independent' | 'aligned'
+type PhaseMode = 'match' | 'independent'
+
+type WaveConfig = {
+  id: number
+  mode: WaveMode
+  cycleMultiplier: number
+  phaseMode: PhaseMode
+  cycles: number
+  phase: number
+  wavelengthMode: WavelengthMode
+  wavelength: number
+  startWavelength: number
+  endWavelength: number
+  baseWavelength: number
+  wavelengthVariation: number
+  wavelengthPeriods: number
+  amplitudeMode: AmplitudeMode
+  amplitude: number
+  startAmplitude: number
+  endAmplitude: number
+  baseAmplitude: number
+  amplitudeVariation: number
+  amplitudePeriods: number
+  strokeWidth: number
+  strokeColor: string
+}
+
+type GeneratedWave = {
+  id: number
+  path: string
+  width: number
+  cycles: number
+  minWavelength: number
+  maxWavelength: number
+  derivedBaseWavelength?: number
+  strokeWidth: number
+  strokeColor: string
+}
 
 const CANVAS_HEIGHT = 360
 const VERTICAL_PADDING = 32
 
-function App() {
-  const [cycles, setCycles] = useState(6)
-  const [phase, setPhase] = useState(0)
-  const [wavelengthMode, setWavelengthMode] = useState<WavelengthMode>('fixed')
-  const [wavelength, setWavelength] = useState(120)
-  const [startWavelength, setStartWavelength] = useState(220)
-  const [endWavelength, setEndWavelength] = useState(55)
-  const [baseWavelength, setBaseWavelength] = useState(140)
-  const [wavelengthVariation, setWavelengthVariation] = useState(70)
-  const [wavelengthPeriods, setWavelengthPeriods] = useState(1)
-  const [amplitudeMode, setAmplitudeMode] = useState<AmplitudeMode>('fixed')
-  const [amplitude, setAmplitude] = useState(100)
-  const [startAmplitude, setStartAmplitude] = useState(100)
-  const [endAmplitude, setEndAmplitude] = useState(100)
-  const [baseAmplitude, setBaseAmplitude] = useState(100)
-  const [amplitudeVariation, setAmplitudeVariation] = useState(50)
-  const [amplitudePeriods, setAmplitudePeriods] = useState(1)
-  const [strokeWidth, setStrokeWidth] = useState(3)
-  const [strokeColor, setStrokeColor] = useState('#111827')
+const createMainWave = (): WaveConfig => ({
+  id: 1,
+  mode: 'main',
+  cycleMultiplier: 1,
+  phaseMode: 'match',
+  cycles: 6,
+  phase: 0,
+  wavelengthMode: 'fixed',
+  wavelength: 120,
+  startWavelength: 220,
+  endWavelength: 55,
+  baseWavelength: 140,
+  wavelengthVariation: 70,
+  wavelengthPeriods: 1,
+  amplitudeMode: 'fixed',
+  amplitude: 100,
+  startAmplitude: 100,
+  endAmplitude: 100,
+  baseAmplitude: 100,
+  amplitudeVariation: 50,
+  amplitudePeriods: 1,
+  strokeWidth: 3,
+  strokeColor: '#111827',
+})
 
-  const wave = useMemo(() => {
-    const sampleCount = Math.max(1000, cycles * 240)
-    const phaseStep = (2 * Math.PI * cycles) / (sampleCount - 1)
-    const points: string[] = []
-    let x = 0
-    let minWavelength = Number.POSITIVE_INFINITY
-    let maxWavelength = 0
+function amplitudeAt(wave: WaveConfig, progress: number) {
+  let amplitude: number
+  switch (wave.amplitudeMode) {
+    case 'variable':
+      amplitude = wave.startAmplitude + (wave.endAmplitude - wave.startAmplitude) * progress
+      break
+    case 'periodic':
+      amplitude = wave.baseAmplitude + wave.amplitudeVariation * Math.sin(2 * Math.PI * wave.amplitudePeriods * progress - Math.PI / 2)
+      break
+    default:
+      amplitude = wave.amplitude
+  }
+  return Math.max(0, Math.min(CANVAS_HEIGHT / 2 - VERTICAL_PADDING, amplitude))
+}
 
-    for (let index = 0; index < sampleCount; index += 1) {
-      const progress = index / (sampleCount - 1)
-      const phaseRadians = (phase * Math.PI) / 180 + 2 * Math.PI * cycles * progress
-      let localWavelength: number
+function generateIndependentWave(wave: WaveConfig): GeneratedWave {
+  const sampleCount = Math.max(1000, wave.cycles * 240)
+  const phaseStep = (2 * Math.PI * wave.cycles) / (sampleCount - 1)
+  const points: string[] = []
+  let x = 0
+  let minWavelength = Number.POSITIVE_INFINITY
+  let maxWavelength = 0
 
-      switch (wavelengthMode) {
-        case 'monotonic':
-          localWavelength = startWavelength + (endWavelength - startWavelength) * progress
-          break
-        case 'periodic':
-          localWavelength = baseWavelength + wavelengthVariation * Math.sin(2 * Math.PI * wavelengthPeriods * progress - Math.PI / 2)
-          break
-        default:
-          localWavelength = wavelength
-      }
+  for (let index = 0; index < sampleCount; index += 1) {
+    const progress = index / (sampleCount - 1)
+    const phaseRadians = (wave.phase * Math.PI) / 180 + 2 * Math.PI * wave.cycles * progress
+    let localWavelength: number
 
-      localWavelength = Math.max(12, localWavelength)
-      minWavelength = Math.min(minWavelength, localWavelength)
-      maxWavelength = Math.max(maxWavelength, localWavelength)
-
-      if (index > 0) x += localWavelength * phaseStep / (2 * Math.PI)
-
-      let localAmplitude: number
-      switch (amplitudeMode) {
-        case 'variable':
-          localAmplitude = startAmplitude + (endAmplitude - startAmplitude) * progress
-          break
-        case 'periodic':
-          localAmplitude = baseAmplitude + amplitudeVariation * Math.sin(2 * Math.PI * amplitudePeriods * progress - Math.PI / 2)
-          break
-        default:
-          localAmplitude = amplitude
-      }
-
-      localAmplitude = Math.max(0, Math.min(CANVAS_HEIGHT / 2 - VERTICAL_PADDING, localAmplitude))
-      const y = CANVAS_HEIGHT / 2 - localAmplitude * Math.sin(phaseRadians)
-      points.push(`${index === 0 ? 'M' : 'L'} ${x.toFixed(3)} ${y.toFixed(3)}`)
+    switch (wave.wavelengthMode) {
+      case 'monotonic':
+        localWavelength = wave.startWavelength + (wave.endWavelength - wave.startWavelength) * progress
+        break
+      case 'periodic':
+        localWavelength = wave.baseWavelength + wave.wavelengthVariation * Math.sin(2 * Math.PI * wave.wavelengthPeriods * progress - Math.PI / 2)
+        break
+      default:
+        localWavelength = wave.wavelength
     }
 
-    return {
-      path: points.join(' '),
-      width: Math.max(1, x),
-      minWavelength,
-      maxWavelength,
+    localWavelength = Math.max(12, localWavelength)
+    minWavelength = Math.min(minWavelength, localWavelength)
+    maxWavelength = Math.max(maxWavelength, localWavelength)
+    if (index > 0) x += localWavelength * phaseStep / (2 * Math.PI)
+
+    const y = CANVAS_HEIGHT / 2 - amplitudeAt(wave, progress) * Math.sin(phaseRadians)
+    points.push(`${index === 0 ? 'M' : 'L'} ${x.toFixed(3)} ${y.toFixed(3)}`)
+  }
+
+  return {
+    id: wave.id,
+    path: points.join(' '),
+    width: Number(Math.max(1, x).toFixed(3)),
+    cycles: wave.cycles,
+    minWavelength,
+    maxWavelength,
+    strokeWidth: wave.strokeWidth,
+    strokeColor: wave.strokeColor,
+  }
+}
+
+function generateAlignedWave(wave: WaveConfig, main: WaveConfig, mainWidth: number): GeneratedWave {
+  const cycles = main.cycles * wave.cycleMultiplier
+  const sampleCount = Math.max(1000, cycles * 240)
+  const phaseStep = (2 * Math.PI * cycles) / (sampleCount - 1)
+  const derivedBaseWavelength = mainWidth / cycles
+  const localWavelengths: number[] = []
+  const phaseProgressions: number[] = [0]
+  let accumulatedPhase = 0
+  let minWavelength = Number.POSITIVE_INFINITY
+  let maxWavelength = 0
+
+  for (let index = 0; index < sampleCount; index += 1) {
+    const progress = index / (sampleCount - 1)
+    const variation = wave.wavelengthMode === 'periodic'
+      ? wave.wavelengthVariation
+      : 0
+    const localWavelength = Math.max(
+      12,
+      derivedBaseWavelength * (
+        1 + (variation / 100) * Math.sin(2 * Math.PI * wave.wavelengthPeriods * progress - Math.PI / 2)
+      ),
+    )
+    localWavelengths.push(localWavelength)
+    minWavelength = Math.min(minWavelength, localWavelength)
+    maxWavelength = Math.max(maxWavelength, localWavelength)
+    if (index > 0) {
+      accumulatedPhase += (derivedBaseWavelength / localWavelength) * phaseStep
+      phaseProgressions.push(accumulatedPhase)
     }
-  }, [
-    amplitude,
-    amplitudeMode,
-    amplitudeVariation,
-    amplitudePeriods,
-    baseAmplitude,
-    baseWavelength,
+  }
+
+  const phaseCorrection = (2 * Math.PI * cycles) / accumulatedPhase
+  const startPhase = (wave.phaseMode === 'match' ? main.phase : wave.phase) * Math.PI / 180
+  const points = localWavelengths.map((_localWavelength, index) => {
+    const progress = index / (sampleCount - 1)
+    const phase = startPhase + phaseProgressions[index] * phaseCorrection
+    const x = mainWidth * progress
+    const y = CANVAS_HEIGHT / 2 - amplitudeAt(wave, progress) * Math.sin(phase)
+    return `${index === 0 ? 'M' : 'L'} ${x.toFixed(3)} ${y.toFixed(3)}`
+  })
+
+  return {
+    id: wave.id,
+    path: points.join(' '),
+    width: mainWidth,
     cycles,
-    endAmplitude,
-    endWavelength,
-    phase,
-    startAmplitude,
-    startWavelength,
-    wavelength,
-    wavelengthMode,
-    wavelengthPeriods,
-    wavelengthVariation,
-  ])
+    minWavelength,
+    maxWavelength,
+    derivedBaseWavelength,
+    strokeWidth: wave.strokeWidth,
+    strokeColor: wave.strokeColor,
+  }
+}
+
+function App() {
+  const [waves, setWaves] = useState<WaveConfig[]>([createMainWave()])
+  const [selectedWaveId, setSelectedWaveId] = useState(1)
+  const nextWaveId = useMemo(() => Math.max(...waves.map((wave) => wave.id)) + 1, [waves])
+  const selectedWave = waves.find((wave) => wave.id === selectedWaveId) ?? waves[0]
+  const mainWave = waves[0]
+
+  const updateSelectedWave = (updates: Partial<WaveConfig>) => {
+    setWaves((current) => current.map((wave) => (
+      wave.id === selectedWaveId ? { ...wave, ...updates } : wave
+    )))
+  }
+
+  const mainGenerated = useMemo(() => generateIndependentWave(mainWave), [mainWave])
+  const generatedWaves = useMemo(() => [
+    mainGenerated,
+    ...waves.slice(1).map((wave) => wave.mode === 'aligned'
+      ? generateAlignedWave(wave, mainWave, mainGenerated.width)
+      : generateIndependentWave(wave)),
+  ], [mainGenerated, mainWave, waves])
+  const drawingWidth = Math.max(...generatedWaves.map((wave) => wave.width))
+  const activeGenerated = generatedWaves.find((wave) => wave.id === selectedWaveId) ?? mainGenerated
+
+  const addWave = () => {
+    const newWave: WaveConfig = {
+      ...mainWave,
+      id: nextWaveId,
+      mode: 'independent',
+      cycleMultiplier: 2,
+      phaseMode: 'match',
+    }
+    setWaves((current) => [...current, newWave])
+    setSelectedWaveId(newWave.id)
+  }
+
+  const deleteSelectedWave = () => {
+    if (selectedWave.id === mainWave.id) return
+    setWaves((current) => current.filter((wave) => wave.id !== selectedWaveId))
+    setSelectedWaveId(mainWave.id)
+  }
 
   const exportSvg = () => [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${wave.width.toFixed(2)}" height="${CANVAS_HEIGHT}" viewBox="0 0 ${wave.width.toFixed(3)} ${CANVAS_HEIGHT}">`,
-    `  <path d="${wave.path}" fill="none" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${drawingWidth.toFixed(2)}" height="${CANVAS_HEIGHT}" viewBox="0 0 ${drawingWidth.toFixed(3)} ${CANVAS_HEIGHT}">`,
+    ...generatedWaves.map((wave) => `  <path d="${wave.path}" fill="none" stroke="${wave.strokeColor}" stroke-width="${wave.strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>`),
     `</svg>`,
   ].join('\n')
 
@@ -110,7 +238,7 @@ function App() {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = 'sine-wave.svg'
+    link.download = 'sine-waves.svg'
     link.click()
     URL.revokeObjectURL(url)
   }
@@ -124,7 +252,7 @@ function App() {
       <header className="app-header">
         <div>
           <p className="eyebrow">Audio Asset Designer</p>
-          <h1>Sine wave</h1>
+          <h1>Sine waves</h1>
         </div>
         <div className="header-actions">
           <button className="secondary-button" type="button" onClick={copySvg}>Copy SVG</button>
@@ -135,67 +263,176 @@ function App() {
       <section className="workspace">
         <aside className="controls">
           <section className="control-section">
-            <h2>Wave</h2>
-            <NumberControl label="Number of cycles" value={cycles} min={1} max={40} onChange={setCycles} />
-            <NumberControl label="Phase" value={phase} min={0} max={360} unit="deg" onChange={setPhase} />
+            <h2>Waves</h2>
+            <div className="wave-selector">
+              {waves.map((wave, index) => (
+                <button
+                  key={wave.id}
+                  type="button"
+                  className={`wave-tab ${selectedWaveId === wave.id ? 'active' : ''}`}
+                  disabled={selectedWaveId === wave.id}
+                  aria-pressed={selectedWaveId === wave.id}
+                  onClick={() => setSelectedWaveId(wave.id)}
+                >
+                  {index === 0 ? '1 (main)' : index + 1}
+                </button>
+              ))}
+              <button className="add-wave-button" type="button" aria-label="Add wave" onClick={addWave}>+</button>
+            </div>
           </section>
 
           <section className="control-section">
-            <h2>Wavelength</h2>
-            <ModeSelector
-              label="Wavelength behavior"
-              value={wavelengthMode}
-              options={[
-                { value: 'fixed', label: 'Fixed' },
-                { value: 'monotonic', label: 'Variable' },
-                { value: 'periodic', label: 'Periodic' },
-              ]}
-              onChange={setWavelengthMode}
-            />
-            {wavelengthMode === 'fixed' && (
-              <NumberControl label="Wavelength" value={wavelength} min={12} max={800} unit="px" onChange={setWavelength} />
+            <h2>{selectedWave.id === mainWave.id ? 'Main wave' : `Wave ${waves.findIndex((wave) => wave.id === selectedWave.id) + 1}`}</h2>
+            {selectedWave.id !== mainWave.id && (
+              <>
+                <ModeSelector
+                  label="Wave mode"
+                  value={selectedWave.mode as 'independent' | 'aligned'}
+                  options={[
+                    { value: 'independent', label: 'Independent' },
+                    { value: 'aligned', label: 'Aligned' },
+                  ]}
+                  onChange={(mode) => updateSelectedWave(mode === 'aligned'
+                    ? { mode, wavelengthMode: 'fixed', wavelengthVariation: 25 }
+                    : { mode })}
+                />
+                {selectedWave.mode === 'aligned' && (
+                  <>
+                    <NumberControl
+                      label="Harmonic multiplier"
+                      value={selectedWave.cycleMultiplier}
+                      min={1}
+                      max={12}
+                      step={1}
+                      onChange={(cycleMultiplier) => updateSelectedWave({ cycleMultiplier: Math.round(cycleMultiplier) })}
+                    />
+                    <ModeSelector
+                      label="Phase"
+                      value={selectedWave.phaseMode}
+                      options={[
+                        { value: 'match', label: 'Match main' },
+                        { value: 'independent', label: 'Independent' },
+                      ]}
+                      onChange={(phaseMode) => updateSelectedWave({ phaseMode })}
+                    />
+                    {selectedWave.phaseMode === 'independent' && (
+                      <NumberControl
+                        label="Phase offset"
+                        value={selectedWave.phase}
+                        min={0}
+                        max={360}
+                        unit="deg"
+                        onChange={(phase) => updateSelectedWave({ phase })}
+                      />
+                    )}
+                    <p className="field-note">
+                      {activeGenerated.cycles} cycles · {activeGenerated.derivedBaseWavelength?.toFixed(1)} px base wavelength
+                    </p>
+                  </>
+                )}
+              </>
             )}
-            {wavelengthMode === 'monotonic' && (
-              <div className="control-grid">
-                <NumberControl label="Start wavelength" value={startWavelength} min={12} max={800} unit="px" onChange={setStartWavelength} />
-                <NumberControl label="End wavelength" value={endWavelength} min={12} max={800} unit="px" onChange={setEndWavelength} />
-              </div>
-            )}
-            {wavelengthMode === 'periodic' && (
-              <div className="control-grid">
-                <NumberControl label="Base wavelength" value={baseWavelength} min={12} max={800} unit="px" onChange={setBaseWavelength} />
-                <NumberControl label="Variation" value={wavelengthVariation} min={0} max={400} unit="px" onChange={setWavelengthVariation} />
-                <NumberControl label="Variation cycles" value={wavelengthPeriods} min={0.25} max={12} step={0.25} onChange={setWavelengthPeriods} />
-              </div>
-            )}
+
+            {selectedWave.id === mainWave.id ? (
+              <>
+                <NumberControl label="Number of cycles" value={selectedWave.cycles} min={1} max={40} step={1} onChange={(cycles) => updateSelectedWave({ cycles: Math.round(cycles) })} />
+                <NumberControl label="Phase" value={selectedWave.phase} min={0} max={360} unit="deg" onChange={(phase) => updateSelectedWave({ phase })} />
+              </>
+            ) : selectedWave.mode === 'independent' ? (
+              <>
+                <NumberControl label="Number of cycles" value={selectedWave.cycles} min={1} max={40} step={1} onChange={(cycles) => updateSelectedWave({ cycles: Math.round(cycles) })} />
+                <NumberControl label="Phase" value={selectedWave.phase} min={0} max={360} unit="deg" onChange={(phase) => updateSelectedWave({ phase })} />
+              </>
+            ) : null}
           </section>
+
+          {(selectedWave.id === mainWave.id || selectedWave.mode === 'independent') && (
+            <section className="control-section">
+              <h2>Wavelength</h2>
+              <ModeSelector
+                label="Wavelength behavior"
+                value={selectedWave.wavelengthMode}
+                options={[
+                  { value: 'fixed', label: 'Fixed' },
+                  { value: 'monotonic', label: 'Variable' },
+                  { value: 'periodic', label: 'Periodic' },
+                ]}
+                onChange={(wavelengthMode) => updateSelectedWave({ wavelengthMode })}
+              />
+              {selectedWave.wavelengthMode === 'fixed' && (
+                <NumberControl label="Wavelength" value={selectedWave.wavelength} min={12} max={800} unit="px" onChange={(wavelength) => updateSelectedWave({ wavelength })} />
+              )}
+              {selectedWave.wavelengthMode === 'monotonic' && (
+                <div className="control-grid">
+                  <NumberControl label="Start wavelength" value={selectedWave.startWavelength} min={12} max={800} unit="px" onChange={(startWavelength) => updateSelectedWave({ startWavelength })} />
+                  <NumberControl label="End wavelength" value={selectedWave.endWavelength} min={12} max={800} unit="px" onChange={(endWavelength) => updateSelectedWave({ endWavelength })} />
+                </div>
+              )}
+              {selectedWave.wavelengthMode === 'periodic' && (
+                <div className="control-grid">
+                  <NumberControl label="Base wavelength" value={selectedWave.baseWavelength} min={12} max={800} unit="px" onChange={(baseWavelength) => updateSelectedWave({ baseWavelength })} />
+                  <NumberControl label="Variation" value={selectedWave.wavelengthVariation} min={0} max={400} unit="px" onChange={(wavelengthVariation) => updateSelectedWave({ wavelengthVariation })} />
+                  <NumberControl label="Variation cycles" value={selectedWave.wavelengthPeriods} min={0.25} max={12} step={0.25} onChange={(wavelengthPeriods) => updateSelectedWave({ wavelengthPeriods })} />
+                </div>
+              )}
+            </section>
+          )}
+
+          {selectedWave.id !== mainWave.id && selectedWave.mode === 'aligned' && (
+            <section className="control-section">
+              <h2>Wavelength</h2>
+              <ModeSelector
+                label="Wavelength behavior"
+                value={selectedWave.wavelengthMode === 'periodic' ? 'periodic' : 'fixed'}
+                options={[
+                  { value: 'fixed', label: 'Uniform' },
+                  { value: 'periodic', label: 'Periodic' },
+                ]}
+                onChange={(wavelengthMode: AlignedWavelengthMode) => updateSelectedWave({ wavelengthMode })}
+              />
+              {selectedWave.wavelengthMode === 'periodic' && (
+                <div className="control-grid">
+                  <NumberControl
+                    label="Variation"
+                    value={selectedWave.wavelengthVariation}
+                    min={0}
+                    max={90}
+                    unit="%"
+                    onChange={(wavelengthVariation) => updateSelectedWave({ wavelengthVariation })}
+                  />
+                  <NumberControl label="Variation cycles" value={selectedWave.wavelengthPeriods} min={0.25} max={12} step={0.25} onChange={(wavelengthPeriods) => updateSelectedWave({ wavelengthPeriods })} />
+                </div>
+              )}
+              <p className="field-note">Base wavelength is derived from the main wave span and harmonic multiplier.</p>
+            </section>
+          )}
 
           <section className="control-section">
             <h2>Amplitude</h2>
             <ModeSelector
               label="Amplitude behavior"
-              value={amplitudeMode}
+              value={selectedWave.amplitudeMode}
               options={[
                 { value: 'fixed', label: 'Fixed' },
                 { value: 'variable', label: 'Variable' },
                 { value: 'periodic', label: 'Periodic' },
               ]}
-              onChange={setAmplitudeMode}
+              onChange={(amplitudeMode) => updateSelectedWave({ amplitudeMode })}
             />
-            {amplitudeMode === 'fixed' && (
-              <NumberControl label="Amplitude" value={amplitude} min={1} max={CANVAS_HEIGHT / 2 - VERTICAL_PADDING} unit="px" onChange={setAmplitude} />
+            {selectedWave.amplitudeMode === 'fixed' && (
+              <NumberControl label="Amplitude" value={selectedWave.amplitude} min={1} max={CANVAS_HEIGHT / 2 - VERTICAL_PADDING} unit="px" onChange={(amplitude) => updateSelectedWave({ amplitude })} />
             )}
-            {amplitudeMode === 'variable' && (
+            {selectedWave.amplitudeMode === 'variable' && (
               <div className="control-grid">
-                <NumberControl label="Start amplitude" value={startAmplitude} min={0} max={CANVAS_HEIGHT / 2 - VERTICAL_PADDING} unit="px" onChange={setStartAmplitude} />
-                <NumberControl label="End amplitude" value={endAmplitude} min={0} max={CANVAS_HEIGHT / 2 - VERTICAL_PADDING} unit="px" onChange={setEndAmplitude} />
+                <NumberControl label="Start amplitude" value={selectedWave.startAmplitude} min={0} max={CANVAS_HEIGHT / 2 - VERTICAL_PADDING} unit="px" onChange={(startAmplitude) => updateSelectedWave({ startAmplitude })} />
+                <NumberControl label="End amplitude" value={selectedWave.endAmplitude} min={0} max={CANVAS_HEIGHT / 2 - VERTICAL_PADDING} unit="px" onChange={(endAmplitude) => updateSelectedWave({ endAmplitude })} />
               </div>
             )}
-            {amplitudeMode === 'periodic' && (
+            {selectedWave.amplitudeMode === 'periodic' && (
               <div className="control-grid">
-                <NumberControl label="Base amplitude" value={baseAmplitude} min={1} max={CANVAS_HEIGHT / 2 - VERTICAL_PADDING} unit="px" onChange={setBaseAmplitude} />
-                <NumberControl label="Variation" value={amplitudeVariation} min={0} max={CANVAS_HEIGHT / 2 - VERTICAL_PADDING} unit="px" onChange={setAmplitudeVariation} />
-                <NumberControl label="Variation cycles" value={amplitudePeriods} min={0.25} max={12} step={0.25} onChange={setAmplitudePeriods} />
+                <NumberControl label="Base amplitude" value={selectedWave.baseAmplitude} min={1} max={CANVAS_HEIGHT / 2 - VERTICAL_PADDING} unit="px" onChange={(baseAmplitude) => updateSelectedWave({ baseAmplitude })} />
+                <NumberControl label="Variation" value={selectedWave.amplitudeVariation} min={0} max={CANVAS_HEIGHT / 2 - VERTICAL_PADDING} unit="px" onChange={(amplitudeVariation) => updateSelectedWave({ amplitudeVariation })} />
+                <NumberControl label="Variation cycles" value={selectedWave.amplitudePeriods} min={0.25} max={12} step={0.25} onChange={(amplitudePeriods) => updateSelectedWave({ amplitudePeriods })} />
               </div>
             )}
           </section>
@@ -203,33 +440,42 @@ function App() {
           <section className="control-section appearance-section">
             <h2>Line</h2>
             <div className="control-grid">
-              <NumberControl label="Stroke width" value={strokeWidth} min={0.5} max={20} step={0.5} unit="px" onChange={setStrokeWidth} />
+              <NumberControl label="Stroke width" value={selectedWave.strokeWidth} min={0.5} max={20} step={0.5} unit="px" onChange={(strokeWidth) => updateSelectedWave({ strokeWidth })} />
               <label className="field">
                 <span>Color</span>
-                <input className="color-input" type="color" value={strokeColor} onChange={(event) => setStrokeColor(event.target.value)} />
+                <input className="color-input" type="color" value={selectedWave.strokeColor} onChange={(event) => updateSelectedWave({ strokeColor: event.target.value })} />
               </label>
             </div>
+            {selectedWave.id !== mainWave.id && (
+              <button className="remove-wave-button" type="button" onClick={deleteSelectedWave}>Remove wave</button>
+            )}
           </section>
         </aside>
 
         <section className="preview-panel">
           <div className="preview-meta">
             <span>Preview</span>
-            <span>{cycles} {cycles === 1 ? 'cycle' : 'cycles'} · {wave.width.toFixed(0)} × {CANVAS_HEIGHT}px</span>
+            <span>{waves.length} {waves.length === 1 ? 'wave' : 'waves'} · {drawingWidth.toFixed(0)} × {CANVAS_HEIGHT}px</span>
           </div>
           <div className="preview">
-            <svg
-              viewBox={`0 0 ${wave.width} ${CANVAS_HEIGHT}`}
-              preserveAspectRatio="xMidYMid meet"
-              role="img"
-              aria-label={`${cycles} cycle sine wave`}
-            >
-              <line x1="0" y1={CANVAS_HEIGHT / 2} x2={wave.width} y2={CANVAS_HEIGHT / 2} className="axis" />
-              <path d={wave.path} fill="none" stroke={strokeColor} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+            <svg viewBox={`0 0 ${drawingWidth} ${CANVAS_HEIGHT}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Sine wave composition">
+              <line x1="0" y1={CANVAS_HEIGHT / 2} x2={drawingWidth} y2={CANVAS_HEIGHT / 2} className="axis" />
+              {generatedWaves.map((wave) => (
+                <path
+                  key={wave.id}
+                  d={wave.path}
+                  fill="none"
+                  stroke={wave.strokeColor}
+                  strokeWidth={wave.strokeWidth}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  opacity={wave.id === selectedWaveId ? 1 : 0.8}
+                />
+              ))}
             </svg>
           </div>
           <p className="wavelength-summary">
-            {wave.minWavelength.toFixed(0)}–{wave.maxWavelength.toFixed(0)} px wavelength
+            Selected wave: {activeGenerated.cycles} {activeGenerated.cycles === 1 ? 'cycle' : 'cycles'} · {activeGenerated.minWavelength.toFixed(0)}–{activeGenerated.maxWavelength.toFixed(0)} px wavelength
           </p>
         </section>
       </section>
