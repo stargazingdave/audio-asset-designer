@@ -16,12 +16,14 @@ function App() {
   const [endWavelength, setEndWavelength] = useState(55)
   const [baseWavelength, setBaseWavelength] = useState(140)
   const [wavelengthVariation, setWavelengthVariation] = useState(70)
+  const [wavelengthPeriods, setWavelengthPeriods] = useState(1)
   const [amplitudeMode, setAmplitudeMode] = useState<AmplitudeMode>('fixed')
   const [amplitude, setAmplitude] = useState(100)
   const [startAmplitude, setStartAmplitude] = useState(100)
   const [endAmplitude, setEndAmplitude] = useState(100)
   const [baseAmplitude, setBaseAmplitude] = useState(100)
   const [amplitudeVariation, setAmplitudeVariation] = useState(50)
+  const [amplitudePeriods, setAmplitudePeriods] = useState(1)
   const [strokeWidth, setStrokeWidth] = useState(3)
   const [strokeColor, setStrokeColor] = useState('#111827')
 
@@ -43,7 +45,7 @@ function App() {
           localWavelength = startWavelength + (endWavelength - startWavelength) * progress
           break
         case 'periodic':
-          localWavelength = baseWavelength + wavelengthVariation * Math.sin(2 * Math.PI * progress - Math.PI / 2)
+          localWavelength = baseWavelength + wavelengthVariation * Math.sin(2 * Math.PI * wavelengthPeriods * progress - Math.PI / 2)
           break
         default:
           localWavelength = wavelength
@@ -61,7 +63,7 @@ function App() {
           localAmplitude = startAmplitude + (endAmplitude - startAmplitude) * progress
           break
         case 'periodic':
-          localAmplitude = baseAmplitude + amplitudeVariation * Math.sin(2 * Math.PI * progress - Math.PI / 2)
+          localAmplitude = baseAmplitude + amplitudeVariation * Math.sin(2 * Math.PI * amplitudePeriods * progress - Math.PI / 2)
           break
         default:
           localAmplitude = amplitude
@@ -82,6 +84,7 @@ function App() {
     amplitude,
     amplitudeMode,
     amplitudeVariation,
+    amplitudePeriods,
     baseAmplitude,
     baseWavelength,
     cycles,
@@ -92,6 +95,7 @@ function App() {
     startWavelength,
     wavelength,
     wavelengthMode,
+    wavelengthPeriods,
     wavelengthVariation,
   ])
 
@@ -161,6 +165,7 @@ function App() {
               <div className="control-grid">
                 <NumberControl label="Base wavelength" value={baseWavelength} min={12} max={800} unit="px" onChange={setBaseWavelength} />
                 <NumberControl label="Variation" value={wavelengthVariation} min={0} max={400} unit="px" onChange={setWavelengthVariation} />
+                <NumberControl label="Variation cycles" value={wavelengthPeriods} min={0.25} max={12} step={0.25} onChange={setWavelengthPeriods} />
               </div>
             )}
           </section>
@@ -190,6 +195,7 @@ function App() {
               <div className="control-grid">
                 <NumberControl label="Base amplitude" value={baseAmplitude} min={1} max={CANVAS_HEIGHT / 2 - VERTICAL_PADDING} unit="px" onChange={setBaseAmplitude} />
                 <NumberControl label="Variation" value={amplitudeVariation} min={0} max={CANVAS_HEIGHT / 2 - VERTICAL_PADDING} unit="px" onChange={setAmplitudeVariation} />
+                <NumberControl label="Variation cycles" value={amplitudePeriods} min={0.25} max={12} step={0.25} onChange={setAmplitudePeriods} />
               </div>
             )}
           </section>
