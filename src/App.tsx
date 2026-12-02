@@ -17,13 +17,10 @@ function App() {
   const [canvasHeight, setCanvasHeight] = useState(360)
   const [startX, setStartX] = useState(0)
   const [endX, setEndX] = useState(960)
-  const [startY, setStartY] = useState(180)
-  const [endY, setEndY] = useState(180)
   const [baseline, setBaseline] = useState(180)
   const [startAmplitude, setStartAmplitude] = useState(110)
   const [endAmplitude, setEndAmplitude] = useState(110)
   const [startPhase, setStartPhase] = useState(270)
-  const [endPhase, setEndPhase] = useState(270)
   const [startWavelength, setStartWavelength] = useState(220)
   const [endWavelength, setEndWavelength] = useState(55)
   const [baseWavelength, setBaseWavelength] = useState(140)
@@ -88,27 +85,25 @@ function App() {
       rawPhases.push(accumulatedPhase)
     }
 
-    const phaseAdjustment = ((endPhase - startPhase) * Math.PI) / 180
     const points: string[] = []
     const minPhase = (startPhase * Math.PI) / 180
-    const actualEndPhase = minPhase + accumulatedPhase + phaseAdjustment
+    const startPointY = baseline - startAmplitude * Math.sin(minPhase)
+    const endPointY = baseline - endAmplitude * Math.sin(minPhase + accumulatedPhase)
 
     for (let index = 0; index < sampleCount; index += 1) {
       const progress = index / (sampleCount - 1)
       const x = startX + span * progress
-      const phase = minPhase + rawPhases[index] + phaseAdjustment * progress
+      const phase = minPhase + rawPhases[index]
       const amplitude = startAmplitude + (endAmplitude - startAmplitude) * progress
-      const naturalY = baseline - amplitude * Math.sin(phase)
-      const endpointOffset = startY - (baseline - startAmplitude * Math.sin(minPhase))
-      const endOffset = endY - (baseline - endAmplitude * Math.sin(actualEndPhase))
-      const offset = endpointOffset + (endOffset - endpointOffset) * progress
-      const y = index === 0 ? startY : index === sampleCount - 1 ? endY : naturalY + offset
+      const y = baseline - amplitude * Math.sin(phase)
       points.push(`${index === 0 ? 'M' : 'L'} ${x.toFixed(3)} ${y.toFixed(3)}`)
     }
 
     return {
       path: points.join(' '),
       wavelengths: wavelengthValues,
+      startPointY,
+      endPointY,
     }
   }, [
     baseline,
@@ -116,10 +111,8 @@ function App() {
     curvePoints,
     cycles,
     endAmplitude,
-    endPhase,
     endWavelength,
     endX,
-    endY,
     mode,
     periodicPhase,
     smoothCurve,
@@ -127,7 +120,6 @@ function App() {
     startPhase,
     startWavelength,
     startX,
-    startY,
     wavelengthVariation,
   ])
 
@@ -172,17 +164,14 @@ function App() {
   const setEndpointFromPointer = (event: PointerEvent<SVGSVGElement>, endpoint: Endpoint) => {
     const bounds = event.currentTarget.getBoundingClientRect()
     const x = Math.round(((event.clientX - bounds.left) / bounds.width) * canvasWidth)
-    const y = Math.round(((event.clientY - bounds.top) / bounds.height) * canvasHeight)
     const snap = (value: number) => snapToGrid ? Math.round(value / gridSize) * gridSize : value
 
     if (endpoint === 'start') {
       const newX = Math.max(0, Math.min(endX - 1, snap(x)))
       setStartX(newX)
-      setStartY(Math.max(0, Math.min(canvasHeight, snap(y))))
     } else {
       const newX = Math.max(startX + 1, Math.min(canvasWidth, snap(x)))
       setEndX(newX)
-      setEndY(Math.max(0, Math.min(canvasHeight, snap(y))))
     }
   }
 
@@ -324,18 +313,15 @@ function App() {
             <legend>Endpoints &amp; phase</legend>
             <div className="control-grid">
               <NumberControl label="Start X" value={startX} min={0} max={Math.max(0, endX - 1)} unit="px" onChange={setStartX} />
-              <NumberControl label="Start Y" value={startY} min={0} max={canvasHeight} unit="px" onChange={setStartY} />
               <NumberControl label="End X" value={endX} min={Math.min(canvasWidth, startX + 1)} max={canvasWidth} unit="px" onChange={setEndX} />
-              <NumberControl label="End Y" value={endY} min={0} max={canvasHeight} unit="px" onChange={setEndY} />
               <NumberControl label="Start phase" value={startPhase} min={0} max={360} unit="deg" onChange={setStartPhase} />
-              <NumberControl label="End phase offset" value={endPhase} min={0} max={360} unit="deg" onChange={setEndPhase} />
             </div>
           </fieldset>
 
           <fieldset>
             <legend>Wave shape</legend>
             <div className="control-grid">
-              <NumberControl label="Baseline Y" value={baseline} min={0} max={canvasHeight} unit="px" onChange={setBaseline} />
+              <NumberControl label="Center axis Y" value={baseline} min={0} max={canvasHeight} unit="px" onChange={setBaseline} />
               <NumberControl label="Start amplitude" value={startAmplitude} min={0} max={canvasHeight} unit="px" onChange={setStartAmplitude} />
               <NumberControl label="End amplitude" value={endAmplitude} min={0} max={canvasHeight} unit="px" onChange={setEndAmplitude} />
             </div>
@@ -372,8 +358,6 @@ function App() {
               <NumberControl label="Height" value={canvasHeight} min={120} max={1080} step={10} unit="px" onChange={(value) => {
                 setCanvasHeight(value)
                 setBaseline((current) => Math.min(current, value))
-                setStartY((current) => Math.min(current, value))
-                setEndY((current) => Math.min(current, value))
               }} />
               <NumberControl label="SVG decimals" value={exportPrecision} min={0} max={5} onChange={setExportPrecision} />
               <NumberControl label="Grid size" value={gridSize} min={2} max={200} unit="px" onChange={setGridSize} />
@@ -391,7 +375,7 @@ function App() {
 
         <section className="preview-panel">
           <div className="preview-meta">
-            <span>Preview <span className="drag-hint">Drag the endpoint handles to position the wave</span></span>
+            <span>Preview <span className="drag-hint">Drag endpoints horizontally to set the wave span</span></span>
             <span>{minWavelength}–{maxWavelength}px wavelength</span>
           </div>
           <div
@@ -430,7 +414,8 @@ function App() {
               <EndpointHandle
                 label="Start"
                 x={startX}
-                y={startY}
+                y={wave.startPointY}
+                canvasWidth={canvasWidth}
                 active={draggingEndpoint === 'start'}
                 onPointerDown={(event) => {
                   event.stopPropagation()
@@ -442,7 +427,8 @@ function App() {
               <EndpointHandle
                 label="End"
                 x={endX}
-                y={endY}
+                y={wave.endPointY}
+                canvasWidth={canvasWidth}
                 active={draggingEndpoint === 'end'}
                 onPointerDown={(event) => {
                   event.stopPropagation()
@@ -468,19 +454,24 @@ function ModeButton({ selected, onClick, children }: { selected: boolean; onClic
 }
 
 function EndpointHandle({
-  label, x, y, active,   onPointerDown, onPointerUp,
+  label, x, y, canvasWidth, active, onPointerDown, onPointerUp,
 }: {
   label: string
   x: number
   y: number
+  canvasWidth: number
   active: boolean
   onPointerDown: (event: React.PointerEvent<SVGCircleElement>) => void
   onPointerUp: () => void
 }) {
+  const markerX = Math.max(10, Math.min(canvasWidth - 10, x))
+  const labelAnchor = x <= 30 ? 'start' : x >= canvasWidth - 30 ? 'end' : 'middle'
+  const labelX = x <= 30 ? markerX + 13 : x >= canvasWidth - 30 ? markerX - 13 : markerX
+
   return (
     <g className={`endpoint-handle ${active ? 'active' : ''}`}>
       <circle
-        cx={x}
+        cx={markerX}
         cy={y}
         r="10"
         onPointerDown={onPointerDown}
@@ -491,7 +482,7 @@ function EndpointHandle({
         aria-label={`${label} endpoint`}
         aria-valuetext={`x ${x}, y ${y}`}
       />
-      <text x={x} y={Math.max(16, y - 16)} textAnchor="middle">{label}</text>
+      <text x={labelX} y={Math.max(16, y - 16)} textAnchor={labelAnchor}>{label}</text>
     </g>
   )
 }

@@ -10,7 +10,7 @@ A static React/Vite app for designing and exporting variable-wavelength sine wav
 
 ## Design and export
 
-Set exact start/end coordinates, start and end phase offsets, baseline and independent endpoint amplitudes. Drag the endpoint handles on the preview, optionally snapping to the visible grid. Style the line with color, width, cap, join, dash pattern and an optional fill to baseline. SVG export supports transparent or colored backgrounds, decimal precision, download and copy.
+Set the start/end horizontal coordinates, starting phase, center axis and independent endpoint amplitudes. The sine wave stays centered on the axis: phase changes which part of the cycle starts at the left endpoint, without adding a vertical offset or skewing the waveform. Drag endpoint handles horizontally on the preview, optionally snapping to the visible grid. Style the line with color, width, cap, join, dash pattern and an optional fill to the center axis. SVG export supports transparent or colored backgrounds, decimal precision, download and copy.
 
 ## Develop
 
