@@ -115,12 +115,20 @@ h1 {
   gap: 6px;
 }
 
-.wave-tab,
-.add-wave-button {
-  min-width: 38px;
+.wave-tab-group {
+  display: inline-flex;
   height: 34px;
   border: 1px solid #dfe4ec;
   border-radius: 8px;
+  overflow: hidden;
+}
+
+.wave-tab,
+.wave-remove-button,
+.add-wave-button {
+  min-width: 38px;
+  height: 34px;
+  border: 0;
   background: white;
   color: #515c70;
   cursor: pointer;
@@ -128,12 +136,11 @@ h1 {
   font-weight: 750;
 }
 
-.wave-tab:first-child {
+.wave-tab-group .wave-tab {
   padding: 0 10px;
 }
 
 .wave-tab.active {
-  border-color: #9fb3d0;
   background: #eaf0f8;
   color: #243f63;
 }
@@ -142,7 +149,22 @@ h1 {
   cursor: default;
 }
 
+.wave-remove-button {
+  min-width: 30px;
+  border-left: 1px solid #dfe4ec;
+  color: #9b4a50;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.wave-remove-button:hover {
+  background: #fff1f1;
+  color: #7d2428;
+}
+
 .add-wave-button {
+  border: 1px solid #dfe4ec;
+  border-radius: 8px;
   color: #294d77;
   font-size: 20px;
   line-height: 1;
@@ -151,22 +173,6 @@ h1 {
 .add-wave-button:hover {
   border-color: #9fb3d0;
   background: #f3f7fc;
-}
-
-.remove-wave-button {
-  margin-top: 12px;
-  border: 0;
-  padding: 4px 0;
-  background: transparent;
-  color: #a13e43;
-  cursor: pointer;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.remove-wave-button:hover {
-  color: #7d2428;
-  text-decoration: underline;
 }
 
 .field-note {

@@ -221,10 +221,9 @@ function App() {
     setSelectedWaveId(newWave.id)
   }
 
-  const deleteSelectedWave = () => {
-    if (selectedWave.id === mainWave.id) return
-    setWaves((current) => current.filter((wave) => wave.id !== selectedWaveId))
-    setSelectedWaveId(mainWave.id)
+  const removeWave = (waveId: number) => {
+    setWaves((current) => current.filter((wave) => wave.id !== waveId))
+    if (selectedWaveId === waveId) setSelectedWaveId(mainWave.id)
   }
 
   const exportSvg = () => [
@@ -266,16 +265,28 @@ function App() {
             <h2>Waves</h2>
             <div className="wave-selector">
               {waves.map((wave, index) => (
-                <button
-                  key={wave.id}
-                  type="button"
-                  className={`wave-tab ${selectedWaveId === wave.id ? 'active' : ''}`}
-                  disabled={selectedWaveId === wave.id}
-                  aria-pressed={selectedWaveId === wave.id}
-                  onClick={() => setSelectedWaveId(wave.id)}
-                >
-                  {index === 0 ? '1 (main)' : index + 1}
-                </button>
+                <div className="wave-tab-group" key={wave.id}>
+                  <button
+                    type="button"
+                    className={`wave-tab ${selectedWaveId === wave.id ? 'active' : ''}`}
+                    disabled={selectedWaveId === wave.id}
+                    aria-pressed={selectedWaveId === wave.id}
+                    onClick={() => setSelectedWaveId(wave.id)}
+                  >
+                    {index === 0 ? '1 (main)' : index + 1}
+                  </button>
+                  {index > 0 && (
+                    <button
+                      type="button"
+                      className="wave-remove-button"
+                      aria-label={`Remove wave ${index + 1}`}
+                      title={`Remove wave ${index + 1}`}
+                      onClick={() => removeWave(wave.id)}
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
               ))}
               <button className="add-wave-button" type="button" aria-label="Add wave" onClick={addWave}>+</button>
             </div>
@@ -319,7 +330,7 @@ function App() {
                       <NumberControl
                         label="Phase offset"
                         value={selectedWave.phase}
-                        min={0}
+                        min={-360}
                         max={360}
                         unit="deg"
                         onChange={(phase) => updateSelectedWave({ phase })}
@@ -336,12 +347,12 @@ function App() {
             {selectedWave.id === mainWave.id ? (
               <>
                 <NumberControl label="Number of cycles" value={selectedWave.cycles} min={1} max={40} step={1} onChange={(cycles) => updateSelectedWave({ cycles: Math.round(cycles) })} />
-                <NumberControl label="Phase" value={selectedWave.phase} min={0} max={360} unit="deg" onChange={(phase) => updateSelectedWave({ phase })} />
+                <NumberControl label="Phase" value={selectedWave.phase} min={-360} max={360} unit="deg" onChange={(phase) => updateSelectedWave({ phase })} />
               </>
             ) : selectedWave.mode === 'independent' ? (
               <>
                 <NumberControl label="Number of cycles" value={selectedWave.cycles} min={1} max={40} step={1} onChange={(cycles) => updateSelectedWave({ cycles: Math.round(cycles) })} />
-                <NumberControl label="Phase" value={selectedWave.phase} min={0} max={360} unit="deg" onChange={(phase) => updateSelectedWave({ phase })} />
+                <NumberControl label="Phase" value={selectedWave.phase} min={-360} max={360} unit="deg" onChange={(phase) => updateSelectedWave({ phase })} />
               </>
             ) : null}
           </section>
@@ -446,9 +457,6 @@ function App() {
                 <input className="color-input" type="color" value={selectedWave.strokeColor} onChange={(event) => updateSelectedWave({ strokeColor: event.target.value })} />
               </label>
             </div>
-            {selectedWave.id !== mainWave.id && (
-              <button className="remove-wave-button" type="button" onClick={deleteSelectedWave}>Remove wave</button>
-            )}
           </section>
         </aside>
 
